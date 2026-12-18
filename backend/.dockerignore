@@ -1,0 +1,24 @@
+# Artefactos generados por Maven; no son necesarios para compilar la imagen.
+target/
+
+# Archivos de control de versiones y configuraciones locales de Git.
+.git/
+.gitignore
+
+# Archivos y carpetas de IDEs y editores.
+.idea/
+*.iml
+.vscode/
+
+# Archivos temporales, logs y volcados.
+*.log
+*.tmp
+*.temp
+hs_err_pid*
+
+# Archivos del sistema operativo.
+.DS_Store
+Thumbs.db
+
+# Documentación local que no se necesita durante la construcción.
+README*
