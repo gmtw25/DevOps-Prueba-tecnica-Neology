@@ -15,7 +15,11 @@ RUN apt-get update \
     && useradd --system --gid appgroup --home-dir /app appuser
 
 WORKDIR /app
-COPY --from=build --chown=appuser:appgroup /workspace/target/parking-api-1.0.0.jar /app/app.jar
+
+# Nombre del JAR generado por Maven
+ARG JAR_FILE=parking-api-1.0.0.jar
+
+COPY --from=build --chown=appuser:appgroup /workspace/target/${JAR_FILE} /app/app.jar
 
 USER appuser
 EXPOSE 8080
