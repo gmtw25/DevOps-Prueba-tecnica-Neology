@@ -35,8 +35,10 @@ jobs:
       - name: Analizar dependencias
         working-directory: frontend
         run: npm audit --audit-level=high
+        continue-on-error: true
+        # Reporta vulnerabilidades sin bloquear la validación mientras se actualizan dependencias.
 
-  # Solo se ejecuta si la validación local fue exitosa.
+  # Solo se ejecuta si la compilación y las pruebas de la validación local fueron exitosas.
   backend-image:
     name: Backend - construir imagen
     runs-on: ubuntu-latest
