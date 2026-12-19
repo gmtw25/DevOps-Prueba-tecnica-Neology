@@ -28,6 +28,8 @@ jobs:
           node-version: "20"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Habilitar ejecución de scripts
+        run: chmod +x scripts/*.sh
       - name: Ejecutar validación local del proyecto
         run: ./scripts/verify.sh
       - name: Analizar dependencias
