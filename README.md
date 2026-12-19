@@ -53,6 +53,11 @@ El pipeline tiene tres jobs:
 
 Las imágenes se construyen con Docker Buildx y utilizan cachés independientes para backend y frontend. Actualmente no se publican en un registry porque se usa `push: false`.
 
+### Publicación en ECR
+
+El CI publica las imágenes en `parking-demo/backend` y `parking-demo/frontend`.
+Configura en GitHub Actions el secreto `AWS_ROLE_TO_ASSUME` con el ARN del rol IAM autorizado para publicar en ECR.
+
 ## Comandos principales
 
 Validar localmente backend y frontend:

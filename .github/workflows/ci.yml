@@ -6,6 +6,7 @@ on:
     branches: [candidato/julio-sosa]
 
 permissions:
+  id-token: write
   contents: read
 
 jobs:
@@ -48,17 +49,27 @@ jobs:
         uses: actions/checkout@v4
       - name: Configurar Buildx
         uses: docker/setup-buildx-action@v3
+      - name: Configurar credenciales de AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: us-east-1
+      - name: Iniciar sesión en ECR
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Obtener cuenta de AWS
+        id: aws-account
+        run: echo "account_id=$(aws sts get-caller-identity --query Account --output text)" >> "$GITHUB_OUTPUT"
       - name: Construir imagen Docker del backend
         uses: docker/build-push-action@v6
         with:
           context: ./backend
           file: ./backend/Dockerfile
-          push: false
-          tags: parking-backend:ci
+          push: true
+          tags: ${{ steps.aws-account.outputs.account_id }}.dkr.ecr.us-east-1.amazonaws.com/parking-demo/backend:${{ github.sha }}
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
 
-  # Solo se ejecuta si la validación local fue exitosa.
+  # Solo se ejecuta si la compilación y las pruebas de la validación local fueron exitosas.
   frontend-image:
     name: Frontend - construir imagen
     runs-on: ubuntu-latest
@@ -68,12 +79,22 @@ jobs:
         uses: actions/checkout@v4
       - name: Configurar Buildx
         uses: docker/setup-buildx-action@v3
+      - name: Configurar credenciales de AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+          aws-region: us-east-1
+      - name: Iniciar sesión en ECR
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Obtener cuenta de AWS
+        id: aws-account
+        run: echo "account_id=$(aws sts get-caller-identity --query Account --output text)" >> "$GITHUB_OUTPUT"
       - name: Construir imagen Docker del frontend
         uses: docker/build-push-action@v6
         with:
           context: ./frontend
           file: ./frontend/Dockerfile
-          push: false
-          tags: parking-frontend:ci
+          push: true
+          tags: ${{ steps.aws-account.outputs.account_id }}.dkr.ecr.us-east-1.amazonaws.com/parking-demo/frontend:${{ github.sha }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
