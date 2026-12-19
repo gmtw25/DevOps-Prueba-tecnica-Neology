@@ -1,2 +1,5 @@
 # Artefactos generados por Maven.
 target/
+
+# Configuración local de VS Code.
+.vscode/settings.json
