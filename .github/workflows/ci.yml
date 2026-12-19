@@ -1,32 +1,47 @@
 name: CI
 
-# Ejecuta el pipeline en cambios de las ramas principales y en pull requests.
+# Ejecuta el pipeline únicamente para cambios en esta rama.
 on:
   push:
-    branches: [main, master]
-  pull_request:
+    branches: [candidate/julio-sosa]
 
 permissions:
   contents: read
 
 jobs:
-  # Compila, prueba y construye la imagen Docker del backend.
-  backend:
-    name: Backend - validar y construir imagen
+  # Reutiliza el script local que valida backend y frontend antes de crear imágenes.
+  validate-local:
+    name: Validar backend y frontend
     runs-on: ubuntu-latest
     steps:
       - name: Descargar el código
         uses: actions/checkout@v4
-      - name: Configurar Java
+      - name: Configurar Java y caché de Maven
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-          # Reutiliza dependencias sin cambiar sus versiones.
           cache: maven
-      - name: Compilar y ejecutar pruebas
-        working-directory: backend
-        run: mvn --batch-mode --no-transfer-progress clean verify
+      - name: Configurar Node.js y caché de NPM
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Ejecutar validación local del proyecto
+        run: ./scripts/verify.sh
+      - name: Analizar dependencias
+        working-directory: frontend
+        run: npm audit --audit-level=high
+
+  # Solo se ejecuta si la validación local fue exitosa.
+  backend-image:
+    name: Backend - construir imagen
+    runs-on: ubuntu-latest
+    needs: validate-local
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
       - name: Configurar Buildx
         uses: docker/setup-buildx-action@v3
       - name: Construir imagen Docker del backend
@@ -34,36 +49,19 @@ jobs:
         with:
           context: ./backend
           file: ./backend/Dockerfile
-          # Valida la imagen sin publicarla.
           push: false
           tags: parking-backend:ci
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
 
-  # Instala, analiza, compila y construye la imagen Docker del frontend.
-  frontend:
-    name: Frontend - validar y construir imagen
+  # Solo se ejecuta si la validación local fue exitosa.
+  frontend-image:
+    name: Frontend - construir imagen
     runs-on: ubuntu-latest
+    needs: validate-local
     steps:
       - name: Descargar el código
         uses: actions/checkout@v4
-      - name: Configurar Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          # La caché depende del package-lock.json.
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Instalar dependencias de forma reproducible
-        working-directory: frontend
-        run: npm ci
-      - name: Analizar dependencias
-        working-directory: frontend
-        # Una vulnerabilidad HIGH o CRITICAL detiene el pipeline.
-        run: npm audit --audit-level=high
-      - name: Compilar frontend
-        working-directory: frontend
-        run: npm run build
       - name: Configurar Buildx
         uses: docker/setup-buildx-action@v3
       - name: Construir imagen Docker del frontend
