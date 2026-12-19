@@ -12,7 +12,7 @@ FROM nginxinc/nginx-unprivileged:1.27-alpine@sha256:65e3e85dbaed8ba248841d9d58a8
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 # Carpeta generada por Angular; puede cambiarse con --build-arg.
-ARG DIST_DIR=parking-frontend/browser
+ARG DIST_DIR=parking-frontend
 COPY --from=build --chown=101:101 /app/dist/${DIST_DIR} /usr/share/nginx/html
 
 EXPOSE 8080

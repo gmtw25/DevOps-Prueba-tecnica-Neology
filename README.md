@@ -72,3 +72,20 @@ Construir el frontend:
 ```bash
 docker build -t parking-frontend:local ./frontend
 ```
+
+## Arquitectura propuesta para producción
+
+```text
+GitHub Actions → ECR → ECS Fargate → RDS PostgreSQL
+                         ↑
+                 Application Load Balancer
+```
+
+- **ECR:** almacena las imágenes Docker.
+- **ECS Fargate:** ejecuta frontend y backend sin administrar servidores.
+- **Application Load Balancer:** recibe y distribuye el tráfico.
+- **RDS PostgreSQL:** proporciona la base de datos administrada.
+- **Security Groups:** controlan la comunicación entre servicios.
+- **Terraform:** define y administra la infraestructura como código.
+
+Esta arquitectura mantiene los servicios separados, permite health checks y facilita futuros despliegues y escalamiento.

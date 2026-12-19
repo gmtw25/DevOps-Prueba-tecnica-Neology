@@ -1,0 +1,14 @@
+# Dependencias instaladas localmente.
+node_modules/
+
+# Artefactos generados por Angular.
+dist/
+.angular/
+
+# Logs y archivos temporales.
+*.log
+*.tmp
+
+# Configuraciones locales de editores.
+.idea/
+.vscode/
