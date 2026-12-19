@@ -54,11 +54,29 @@ jobs:
           echo "Repositorio: ${{ github.repository }}"
           echo "Rama: ${{ github.ref }}"
           echo "Evento: ${{ github.event_name }}"
+      - name: Verificar configuración del rol
+        env:
+          AWS_ROLE_TO_ASSUME: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+        run: |
+          if [ -z "$AWS_ROLE_TO_ASSUME" ]; then
+            echo "ERROR: AWS_ROLE_TO_ASSUME no está configurado"
+            exit 1
+          fi
+          echo "AWS_ROLE_TO_ASSUME está configurado"
+      - name: Imprimir subject del token OIDC
+        run: |
+          ID_TOKEN=$(curl -sS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" \
+            | jq -r '.value')
+          echo "$ID_TOKEN" | cut -d. -f2 | base64 -d 2>/dev/null | jq -r '.sub'
       - name: Configurar credenciales de AWS
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
           aws-region: us-east-1
+      - name: Verificar identidad de AWS
+        run: aws sts get-caller-identity
       - name: Iniciar sesión en ECR
         uses: aws-actions/amazon-ecr-login@v2
       - name: Obtener cuenta de AWS
@@ -89,11 +107,29 @@ jobs:
           echo "Repositorio: ${{ github.repository }}"
           echo "Rama: ${{ github.ref }}"
           echo "Evento: ${{ github.event_name }}"
+      - name: Verificar configuración del rol
+        env:
+          AWS_ROLE_TO_ASSUME: ${{ secrets.AWS_ROLE_TO_ASSUME }}
+        run: |
+          if [ -z "$AWS_ROLE_TO_ASSUME" ]; then
+            echo "ERROR: AWS_ROLE_TO_ASSUME no está configurado"
+            exit 1
+          fi
+          echo "AWS_ROLE_TO_ASSUME está configurado"
+      - name: Imprimir subject del token OIDC
+        run: |
+          ID_TOKEN=$(curl -sS \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" \
+            | jq -r '.value')
+          echo "$ID_TOKEN" | cut -d. -f2 | base64 -d 2>/dev/null | jq -r '.sub'
       - name: Configurar credenciales de AWS
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_TO_ASSUME }}
           aws-region: us-east-1
+      - name: Verificar identidad de AWS
+        run: aws sts get-caller-identity
       - name: Iniciar sesión en ECR
         uses: aws-actions/amazon-ecr-login@v2
       - name: Obtener cuenta de AWS
