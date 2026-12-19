@@ -1,0 +1,15 @@
+# Dependencias y artefactos generados localmente.
+node_modules/
+dist/
+
+# Control de versiones y configuraciones de Git.
+.git/
+.gitignore
+
+# Archivos de IDE, sistema operativo y temporales.
+.idea/
+.vscode/
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
