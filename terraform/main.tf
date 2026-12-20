@@ -140,6 +140,19 @@ resource "aws_iam_role" "ecs_task_role" {
   assume_role_policy = jsonencode({ Version = "2012-10-17", Statement = [{ Effect = "Allow", Principal = { Service = "ecs-tasks.amazonaws.com" }, Action = "sts:AssumeRole" }] })
 }
 
+resource "aws_iam_role_policy" "ecs_read_db_secret" {
+  name = "${local.name}-read-db-secret"
+  role = aws_iam_role.ecs_execution.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = "secretsmanager:GetSecretValue"
+      Resource = aws_db_instance.postgres.master_user_secret[0].secret_arn
+    }]
+  })
+}
+
 resource "aws_service_discovery_private_dns_namespace" "this" {
   name = "${local.name}.local"
   vpc  = aws_vpc.this.id
@@ -195,21 +208,21 @@ resource "aws_db_subnet_group" "this" {
 }
 
 resource "aws_db_instance" "postgres" {
-  identifier              = local.name
-  engine                  = "postgres"
-  engine_version          = "16"
-  instance_class          = "db.t4g.micro"
-  allocated_storage       = 20
-  db_name                 = "parking"
-  username                = "parking"
-  password                = var.db_password
-  db_subnet_group_name    = aws_db_subnet_group.this.name
-  vpc_security_group_ids  = [aws_security_group.db.id]
-  publicly_accessible     = false
-  skip_final_snapshot     = true
-  backup_retention_period = 0
-  deletion_protection     = false
-  tags                    = local.tags
+  identifier                  = local.name
+  engine                      = "postgres"
+  engine_version              = "16"
+  instance_class              = "db.t4g.micro"
+  allocated_storage           = 20
+  db_name                     = "parking"
+  username                    = "parking"
+  manage_master_user_password = true
+  db_subnet_group_name        = aws_db_subnet_group.this.name
+  vpc_security_group_ids      = [aws_security_group.db.id]
+  publicly_accessible         = false
+  skip_final_snapshot         = true
+  backup_retention_period     = 0
+  deletion_protection         = false
+  tags                        = local.tags
 }
 
 resource "aws_ecs_cluster" "this" {
@@ -226,7 +239,7 @@ resource "aws_ecs_task_definition" "backend" {
   memory                   = 1024
   execution_role_arn       = aws_iam_role.ecs_execution.arn
   task_role_arn            = aws_iam_role.ecs_task_role.arn
-  container_definitions    = jsonencode([{ name = "backend", image = var.backend_image, essential = true, portMappings = [{ containerPort = 8080 }], environment = [{ name = "SPRING_PROFILES_ACTIVE", value = "postgres" }, { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.postgres.address}:5432/parking" }, { name = "DB_USERNAME", value = "parking" }, { name = "DB_PASSWORD", value = var.db_password }], logConfiguration = { logDriver = "awslogs", options = { "awslogs-group" = aws_cloudwatch_log_group.ecs.name, "awslogs-region" = var.aws_region, "awslogs-stream-prefix" = "backend" } } }])
+  container_definitions    = jsonencode([{ name = "backend", image = var.backend_image, essential = true, portMappings = [{ containerPort = 8080 }], environment = [{ name = "SPRING_PROFILES_ACTIVE", value = "postgres" }, { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.postgres.address}:5432/parking" }, { name = "DB_USERNAME", value = "parking" }], secrets = [{ name = "DB_PASSWORD", valueFrom = "${aws_db_instance.postgres.master_user_secret[0].secret_arn}:password::" }], logConfiguration = { logDriver = "awslogs", options = { "awslogs-group" = aws_cloudwatch_log_group.ecs.name, "awslogs-region" = var.aws_region, "awslogs-stream-prefix" = "backend" } } }])
 }
 
 resource "aws_ecs_service" "backend" {
@@ -243,6 +256,7 @@ resource "aws_ecs_service" "backend" {
   service_registries {
     registry_arn = aws_service_discovery_service.backend.arn
   }
+  depends_on = [aws_iam_role_policy.ecs_read_db_secret]
 }
 
 # Definición y servicio ECS del frontend.

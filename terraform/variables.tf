@@ -5,6 +5,4 @@ variable "project_name" { default = "parking-demo" }
 # Imágenes publicadas previamente en ECR.
 variable "backend_image" { default = "" }
 variable "frontend_image" { default = "" }
-# Contraseña temporal de PostgreSQL; no debe subirse al repositorio.
-variable "db_password" { sensitive = true }
 
