@@ -13,11 +13,11 @@ COPY nginx.conf /etc/nginx/conf.d/default.conf
 
 # Carpeta generada por Angular; puede cambiarse con --build-arg.
 ARG DIST_DIR=parking-frontend
-COPY --from=build --chown=101:101 /app/dist/${DIST_DIR} /usr/share/nginx/html
+COPY --from=build --chown=101:101 /app/dist/${DIST_DIR}/browser/ /usr/share/nginx/html/
 
 EXPOSE 8080
 
 # Verifica que Nginx pueda servir la aplicación.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-    CMD wget --quiet --spider http://localhost:8080/ || exit 1
+    CMD wget -qO- http://127.0.0.1:8080/ | grep -q '<app-root>'
 
