@@ -9,7 +9,8 @@ RUN npm run build
 
 FROM nginxinc/nginx-unprivileged:1.27-alpine@sha256:65e3e85dbaed8ba248841d9d58a899b6197106c23cb0ff1a132b7bfe0547e4c0
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+ENV BACKEND_UPSTREAM=backend:8080 NGINX_RESOLVER=127.0.0.11
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 
 # Carpeta generada por Angular; puede cambiarse con --build-arg.
 ARG DIST_DIR=parking-frontend
