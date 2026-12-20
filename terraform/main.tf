@@ -59,14 +59,31 @@ resource "aws_security_group" "alb" {
   }
 }
 
-resource "aws_security_group" "ecs" {
-  name   = "${local.name}-ecs"
+resource "aws_security_group" "frontend" {
+  name   = "${local.name}-frontend"
   vpc_id = aws_vpc.this.id
   ingress {
     from_port       = 8080
     to_port         = 8080
     protocol        = "tcp"
     security_groups = [aws_security_group.alb.id]
+  }
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
+resource "aws_security_group" "backend" {
+  name   = "${local.name}-backend"
+  vpc_id = aws_vpc.this.id
+  ingress {
+    from_port       = 8080
+    to_port         = 8080
+    protocol        = "tcp"
+    security_groups = [aws_security_group.frontend.id]
   }
   egress {
     from_port   = 0
@@ -83,7 +100,7 @@ resource "aws_security_group" "db" {
     from_port       = 5432
     to_port         = 5432
     protocol        = "tcp"
-    security_groups = [aws_security_group.ecs.id]
+    security_groups = [aws_security_group.backend.id]
   }
   egress {
     from_port   = 0
@@ -116,6 +133,11 @@ resource "aws_iam_role" "ecs_execution" {
   name                = "${local.name}-ecs-execution"
   assume_role_policy  = jsonencode({ Version = "2012-10-17", Statement = [{ Effect = "Allow", Principal = { Service = "ecs-tasks.amazonaws.com" }, Action = "sts:AssumeRole" }] })
   managed_policy_arns = ["arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy"]
+}
+
+resource "aws_iam_role" "ecs_task_role" {
+  name               = "${local.name}-ecs-task"
+  assume_role_policy = jsonencode({ Version = "2012-10-17", Statement = [{ Effect = "Allow", Principal = { Service = "ecs-tasks.amazonaws.com" }, Action = "sts:AssumeRole" }] })
 }
 
 resource "aws_service_discovery_private_dns_namespace" "this" {
@@ -203,6 +225,7 @@ resource "aws_ecs_task_definition" "backend" {
   cpu                      = 512
   memory                   = 1024
   execution_role_arn       = aws_iam_role.ecs_execution.arn
+  task_role_arn            = aws_iam_role.ecs_task_role.arn
   container_definitions    = jsonencode([{ name = "backend", image = var.backend_image, essential = true, portMappings = [{ containerPort = 8080 }], environment = [{ name = "SPRING_PROFILES_ACTIVE", value = "postgres" }, { name = "DB_URL", value = "jdbc:postgresql://${aws_db_instance.postgres.address}:5432/parking" }, { name = "DB_USERNAME", value = "parking" }, { name = "DB_PASSWORD", value = var.db_password }], logConfiguration = { logDriver = "awslogs", options = { "awslogs-group" = aws_cloudwatch_log_group.ecs.name, "awslogs-region" = var.aws_region, "awslogs-stream-prefix" = "backend" } } }])
 }
 
@@ -214,7 +237,7 @@ resource "aws_ecs_service" "backend" {
   launch_type     = "FARGATE"
   network_configuration {
     subnets          = aws_subnet.public[*].id
-    security_groups  = [aws_security_group.ecs.id]
+    security_groups  = [aws_security_group.backend.id]
     assign_public_ip = true
   }
   service_registries {
@@ -230,7 +253,8 @@ resource "aws_ecs_task_definition" "frontend" {
   cpu                      = 256
   memory                   = 512
   execution_role_arn       = aws_iam_role.ecs_execution.arn
-  container_definitions    = jsonencode([{ name = "frontend", image = var.frontend_image, essential = true, portMappings = [{ containerPort = 8080 }], logConfiguration = { logDriver = "awslogs", options = { "awslogs-group" = aws_cloudwatch_log_group.ecs.name, "awslogs-region" = var.aws_region, "awslogs-stream-prefix" = "frontend" } } }])
+  task_role_arn            = aws_iam_role.ecs_task_role.arn
+  container_definitions    = jsonencode([{ name = "frontend", image = var.frontend_image, environment = [{ name = "BACKEND_UPSTREAM", value = "${aws_service_discovery_service.backend.name}.${aws_service_discovery_private_dns_namespace.this.name}:8080" }, { name = "NGINX_RESOLVER", value = "169.254.169.253" }], essential = true, portMappings = [{ containerPort = 8080 }], logConfiguration = { logDriver = "awslogs", options = { "awslogs-group" = aws_cloudwatch_log_group.ecs.name, "awslogs-region" = var.aws_region, "awslogs-stream-prefix" = "frontend" } } }])
 }
 
 resource "aws_ecs_service" "frontend" {
@@ -241,7 +265,7 @@ resource "aws_ecs_service" "frontend" {
   launch_type     = "FARGATE"
   network_configuration {
     subnets          = aws_subnet.public[*].id
-    security_groups  = [aws_security_group.ecs.id]
+    security_groups  = [aws_security_group.frontend.id]
     assign_public_ip = true
   }
   load_balancer {
